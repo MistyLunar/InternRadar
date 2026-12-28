@@ -1,0 +1,43 @@
+name: Beijing Intern Radar
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: radar-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest
+      - uses: actions/cache@v4
+        with:
+          path: radar.sqlite3
+          key: radar-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: radar-v1-
+      - name: Refresh public jobs
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            python3 publish.py
+          else
+            python3 publish.py --sync
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: deployment
